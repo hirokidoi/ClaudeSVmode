@@ -15,6 +15,7 @@ Claude Code で、ちょっと大きめの作業をチームっぽく進める�
 - **レビュー必須**：変更のあとは、省略を頼まない限り独立したレビューを通す。SV のセルフチェックの証跡が無ければレビュー側が差し戻す
 - **エスカレーション**：前提が崩れたときや判断が割れたときは、選択肢と推奨を添えた判断書で止まる
 - **スタックパック**：Rails・macOS など、技術スタックごとの補足知識を wf の担当に読ませられる。自分で足すこともできる
+- **PM 体制**：プロジェクトごとの SV のセッション (2〜3 個) を、上位の PM のセッションが束ねる。同じ改修を複数のプロジェクトへ配る・サーバとクライアントを同期させて進める、といった使い方で、ユーザは基本 PM とだけ話す。SV の立ち上げとセッション一覧のスクリプトを同梱する
 - **利用者の追記**：SV と担当への自分用の規則を、更新で上書きされないファイルに書ける
 
 ---
@@ -23,6 +24,7 @@ Claude Code で、ちょっと大きめの作業をチームっぽく進める�
 
 - Claude Code の Workflow 機能が使えること（プランによっては `/config` で有効にする必要がある）
 - macOS または Linux
+- PM 体制の SV の立ち上げとセッションの一覧は macOS だけ
 
 ---
 
@@ -30,7 +32,7 @@ Claude Code で、ちょっと大きめの作業をチームっぽく進める�
 
 このリポジトリを `git clone` するか、[ZIP でダウンロード](https://github.com/hirokidoi/ClaudeSVmode/archive/refs/heads/master.zip) して展開し、そのフォルダで作業する。詳しい手順と注意点は [INSTALL.md](INSTALL.md) にまとめてある。流れは次のとおり。
 
-1. **配置**：`sv-mode.md` と `workflows`・`roles`・`stacks` を `~/.claude/` の下にコピーする
+1. **配置**：`sv-mode.md`・`pm-mode.md` と `workflows`・`roles`・`stacks` を `~/.claude/` の下にコピーする
 2. **CLAUDE.md への書き足し**：`CLAUDE.snippet.md` の内容を `~/.claude/CLAUDE.md` に足す
 3. **許可設定**：`settings.snippet.json` の許可ルールを `~/.claude/settings.json` に足す
 4. **フック設定**：`settings.snippet.json` のフックを `~/.claude/settings.json` に足す（連絡帳を使う場合）
@@ -46,9 +48,11 @@ Claude Code で、ちょっと大きめの作業をチームっぽく進める�
 - 進行中の wf は `/workflows` で確認できる。途中で別件の質問や軽い修正を頼めば、SV がその場で対応する
 - wf の実行中も、SV に頼めば担当に追加の指示を届けられる（連絡帳）
 
+- 複数のプロジェクトにまたがる作業なら、PM 体制を提案できる。承諾すると、ユーザが PM を 1 人決め、PM が SV のセッションを集める (開いているセッションから選ぶか、PM がターミナルに立ち上げる)。以降の質問・承諾・報告は PM を通る
+
 更新するときは [UPDATING.md](UPDATING.md) を参照。
 
-進め方のルールは [sv-mode.md](sv-mode.md)、wf の仕組みと一覧は [workflows/README.md](workflows/README.md)、スタックパックの作り方は [stacks/README.md](stacks/README.md) を参照。
+進め方のルールは [sv-mode.md](sv-mode.md)、PM 体制のルールは [pm-mode.md](pm-mode.md)、wf の仕組みと一覧は [workflows/README.md](workflows/README.md)、スタックパックの作り方は [stacks/README.md](stacks/README.md) を参照。
 
 ---
 

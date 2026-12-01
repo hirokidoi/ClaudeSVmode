@@ -25,7 +25,7 @@ Claude Code に頼む。キットのリポジトリ (`git clone` したもの) �
 ```text
 ~/.claude に配置している SV モードキットを、v<手元の版> から v<新しい版> に更新してください。
 キットのリポジトリは今のフォルダです。旧版と新版は git のタグ v<手元の版> と v<新しい版> を使います。INSTALL.md と UPDATING.md は v<新しい版> のものを読みます。
-対象は INSTALL.md の「配置」の表にあるもの (sv-mode.md と workflows・roles・stacks の下) だけです。リポジトリでのパスが、そのまま ~/.claude の下のパスになります。
+対象は INSTALL.md の「配置」の表にあるもの (sv-mode.md・pm-mode.md と workflows・roles・stacks の下) だけです。リポジトリでのパスが、そのまま ~/.claude の下のパスになります。
 ~/.claude/sv-mode.local.md と ~/.claude/roles/local/ は私のファイルです。変更・削除しないでください。
 
 1. 旧版から新版までの、対象の変更ファイルの一覧を作り、書き換える前に私に見せて承諾を得てください。
@@ -38,7 +38,7 @@ Claude Code に頼む。キットのリポジトリ (`git clone` したもの) �
 4. UPDATING.md の「版ごとの変更」のうち、v<手元の版> より新しく v<新しい版> までのすべての版の「設定」の項を、古い版から順に見て、~/.claude/settings.json と ~/.claude/CLAUDE.md に足してください。
    足し方は INSTALL.md の「CLAUDE.md への書き足し」「許可設定」「フック設定」に従い、既存の内容は消さないでください。
    ただし項に置き換えの指示があるものは、足さずにその指示どおり置き換え、置き換える前後を私に見せてください。
-5. 終わったら bash ~/.claude/workflows/check-prelude.sh と sh ~/.claude/workflows/mailbox/test-hook.sh を実行してください (後者は 1.1.0 以降で、jq が無い環境では飛ばす)。
+5. 終わったら bash ~/.claude/workflows/check-prelude.sh と sh ~/.claude/workflows/mailbox/test-hook.sh を実行してください (後者は 1.1.0 以降で、jq が無い環境では飛ばす)。1.4.0 以降は sh ~/.claude/workflows/pm/test-scripts.sh も実行してください (jq が無い環境では一覧の検査を飛ばす)。
 ```
 
 ### ZIP で入手した場合
@@ -55,6 +55,36 @@ Claude Code に頼む。キットのリポジトリ (`git clone` したもの) �
 ## 版ごとの変更
 
 新しい版を上に並べる。
+
+### 1.4.0
+
+PM 体制 (プロジェクトごとの SV のセッションを PM のセッションが束ねる進め方) の追加。導入済みの環境に足す形で、利用者の追記・自作のスタックパック・CLAUDE.md の独自の規則・settings.json の既存の許可とフックには触れない。
+
+- 増えたファイル (そのままコピー。手元に同じ名前のファイルがあれば上書きせずに見せる)
+  - `pm-mode.md` (`~/.claude/pm-mode.md` に置く)
+  - `workflows/pm/` の `launch-sv.sh`・`list-sessions.sh`・`test-scripts.sh`
+- 変わったファイル (手を入れていればマージ)
+  - `sv-mode.md`: 「PM 体制の SV」の節。重複と理由の注釈の整理 (規則は変わらない。「実施上の原則」の「wf を経由する」の節は「実施フェーズ」に統合)
+  - `workflows/VERSION`
+- 無くなったファイル: なし
+- 配置しない文書の変更
+  - `INSTALL.md`: 配置の表・前提・CLAUDE.md の食い違いの決め方・許可設定・確認・PM 体制の使い方に関わる設定・取り外し
+  - `README.md`: 特徴と使い方
+  - `UPDATING.md`: 1.4.0 の項と、更新の依頼の文面
+- 配置しないその他のファイルの変更
+  - `CLAUDE.snippet.md`: PM 体制の入口の段落
+  - `settings.snippet.json`: `Read(~/.claude/pm-mode.md)`・`Bash(sh ~/.claude/workflows/pm/launch-sv.sh *)`・`Bash(sh ~/.claude/workflows/pm/list-sessions.sh)`
+- 設定
+  - `settings.json` の `permissions.allow` に上の 3 行を足す。手順と足し方の注意 (絶対パスの形・シンボリックリンク・広い許可) は `INSTALL.md` の「許可設定」
+  - `CLAUDE.md` は、SV モードの節を新しい `CLAUDE.snippet.md` の内容に合わせる (PM 体制の入口の文と、読むファイルの箇条書きを足す)。ファイルごと置き換えない。節の中に自分で書き足した内容は残す
+- 食い違いの決め方: PM 体制を使う前に、CLAUDE.md の「承諾」「push」「作業ファイル」「質問」に関する規則を `INSTALL.md` の「CLAUDE.md への書き足し」の表に当てて決める
+- 触れないもの: `sv-mode.local.md`・`roles/local/`・自分で足したスタックパック・`settings.json` の既存の許可とフック・checklist-gate の `policy.json` と `policy-source.md`。PM 体制はフックを足さず、wf・スタックパックも変えない。担当 (wf の中のエージェント) は `pm-mode.md` を読まない
+- 任意
+  - 立ち上げに使うターミナルを決めておくなら、`sv-mode.local.md` に書く。書き方と既定は INSTALL.md の「PM 体制の使い方に関わる設定」
+  - checklist-gate を使う場合 (使わなくても PM 体制は動く。違いは `INSTALL.md` の「checklist-gate を使う場合」)
+    - 承諾の中継を裏付けるには、PM 体制に対応した版 (3.5.0 以降) と、PM と SV が同じ設定ディレクトリを使うことが要る
+    - policy に「SV モードの規則を読んだか」の session ack を置いていて、PM 体制の規則も同じ対象にしたければ、そのヒントに `pm-mode.md` を足す。足すなら checklist-gate の edit-config → apply-config の流れで反映する (`policy.json` を直接書かない)
+- roles は変わらない
 
 ### 1.3.2
 

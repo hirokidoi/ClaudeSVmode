@@ -9,8 +9,10 @@ workflow (wf) を組み合わせて案件を進める SV (スーパーバイザ�
 | ファイル | 役割 |
 |---|---|
 | `sv-mode.md` | SV モードの進め方 (導入先の CLAUDE.md の指示で SV が読む) |
+| `pm-mode.md` | PM 体制の進め方 (複数のセッションの SV を PM のセッションが束ねる。導入先の CLAUDE.md の指示で PM と SV が読む) |
 | `CLAUDE.snippet.md` | 導入先の CLAUDE.md に足す行 |
 | `workflows/` | wf 本体と、その使い方の文書 |
+| `workflows/pm/` | PM 体制の SV の立ち上げ・セッション一覧のスクリプトと、その検査 |
 | `roles/` | wf 内のエージェントが読む役割定義 |
 | `stacks/` | 技術スタック別の補足知識 (パック)。作り方と足し方は `stacks/README.md` |
 | `settings.snippet.json` | wf が確認なしで動くための許可設定と、連絡帳のフック設定 |
@@ -18,7 +20,7 @@ workflow (wf) を組み合わせて案件を進める SV (スーパーバイザ�
 
 利用者が自分で作るファイル (`sv-mode.local.md`・`roles/local/`) はキットに含まれない。「利用者の追記」を参照。
 
-導入の流れは、配置 → CLAUDE.md への書き足し → 許可設定 → フック設定 → 確認。更新は `UPDATING.md` を参照。
+導入の流れは、配置 → CLAUDE.md への書き足し → 許可設定 → フック設定 → 確認。PM 体制を使う場合の追加の設定は「PM 体制の使い方に関わる設定」を参照。更新は `UPDATING.md` を参照。
 
 ## 前提
 
@@ -34,6 +36,7 @@ workflow (wf) を組み合わせて案件を進める SV (スーパーバイザ�
     - 組織の管理設定 (managed settings) や管理画面で無効にされている: 利用者の設定では有効にできない。管理者に有効化を依頼する
 - wf の Bash は macOS / Linux のシェルを前提にする (`mkdir -p` / `cp` / `diff` / `date`)
 - 連絡帳のフックは jq を使う。jq が無ければ、フックを入れていないのと同じ動きになる (「フック設定」参照)
+- PM 体制のスクリプト (`workflows/pm/`) は macOS 向け。SV の立ち上げは osascript で Terminal か iTerm を操作し、セッション一覧は jq を使う。PM 体制を使わなければ要らない
 - レビュー系 wf は、git があれば差分を、無ければ対象ファイルの全文をレビューする
 - プロンプトと文書は日本語。成果物の言語は導入先の言語設定に従う
 
@@ -42,6 +45,7 @@ workflow (wf) を組み合わせて案件を進める SV (スーパーバイザ�
 | このフォルダ | 配置先 |
 |---|---|
 | `sv-mode.md` | `~/.claude/sv-mode.md` |
+| `pm-mode.md` | `~/.claude/pm-mode.md` |
 | `workflows/` | `~/.claude/workflows/` |
 | `roles/` | `~/.claude/roles/` |
 | `stacks/` | `~/.claude/stacks/` |
@@ -61,7 +65,7 @@ ls ~/.claude/roles ~/.claude/workflows ~/.claude/stacks
 ```sh
 mkdir -p ~/.claude
 cp -R workflows roles stacks ~/.claude/
-cp sv-mode.md ~/.claude/
+cp sv-mode.md pm-mode.md ~/.claude/
 ```
 
 ### 設定ディレクトリの注意
@@ -78,6 +82,13 @@ cp sv-mode.md ~/.claude/
   - 変更後のレビュー (SV モード中は必須)
   - 承諾の取り方
   - 作業ファイルの置き場
+- PM 体制を使う前に、CLAUDE.md の「承諾」「push」「作業ファイル」「質問」に関する規則を探して、次の表に当てる
+
+  | 点 | 起こりうる食い違い | 決め方 |
+  |---|---|---|
+  | 承諾の取り方 | 「承諾はそのセッションのユーザから」「push の前に必ず承諾」と、PM が中継した承諾 | PM 体制の SV で、PM が中継した承諾 (ユーザが PM のセッションで出したもの) をそのセッションの承諾に含めるかを決める。含めるなら CLAUDE.md に「PM 体制では承諾の取り方について pm-mode.md を優先する」と書く。CLAUDE.md が既に「SV モードの案件では承諾の取り方を sv-mode.md に従う」と定めていれば、`sv-mode.md` の PM 体制の節が pm-mode.md の承諾を本書の承諾として扱うので、追記は要らない |
+  | 作業ファイルの置き場 | 「プロジェクトの `tmp/` を最優先」と、PM の共通の作業フォルダを `~/tmp/wf-runs` の下に置くこと | 共通の作業フォルダは例外にする。CLAUDE.md が置き場を定めていて、SV モードの優先の対象に置き場が入っていなければ、例外を CLAUDE.md に書く |
+  | 質問の数・対話の相手 | 「不明点はユーザに質問」と、SV の質問を PM 経由で上げること | 質問の宛先が PM に変わるだけで、PM がユーザに尋ねる。追記は要らない |
 
 ## 許可設定
 
@@ -89,6 +100,9 @@ cp sv-mode.md ~/.claude/
 | `Read(~/.claude/roles/**)` / `Read(~/.claude/workflows/**)` | エージェントによる役割定義と使い方の読み取り |
 | `Read(~/.claude/stacks/**)` | エージェントによるスタックパックの読み取り |
 | `Read(~/.claude/sv-mode.md)` / `Read(~/.claude/sv-mode.local.md)` | SV による進め方とアドオンの読み取り |
+| `Read(~/.claude/pm-mode.md)` | PM と PM 体制の SV による PM 体制の規則の読み取り |
+| `Bash(sh ~/.claude/workflows/pm/launch-sv.sh *)` | PM による SV の立ち上げ |
+| `Bash(sh ~/.claude/workflows/pm/list-sessions.sh)` | PM によるセッション一覧の取得 |
 | `Edit(tmp/**)` | プロジェクトの `tmp/` (Claude Code を起動したディレクトリ基点) への成果物の書き込み |
 | `Edit(~/tmp/wf-runs/**)` | プロジェクトに `tmp/` が無いときの成果物の置き場 |
 | `Bash(git rev-parse *)` / `Bash(git diff *)` / `Bash(git status *)` | レビュー系 wf による差分の取得 |
@@ -97,6 +111,7 @@ cp sv-mode.md ~/.claude/
 | `Bash(date *)` | SV による `run_id` の採番 |
 
 - `~/.claude` がシンボリックリンクの場合: 許可ルールは、指定したパスと実際のパスの両方に一致したときだけ効く。`Read(~/.claude/roles/**)` や `Read(~/.claude/stacks/**)` などに加えて、実際のパスのルール (例: `Read(//<実際の絶対パス>/roles/**)`、`Read(//<実際の絶対パス>/stacks/**)`) も足す
+- PM 体制の Bash の 2 行は、`~` を含む規則がエージェントの打つ同じ形のコマンドに効くかを確かめられていない。`~` の形に加えて、絶対パスの形 (例: `Bash(sh /Users/<ユーザ名>/.claude/workflows/pm/launch-sv.sh *)` と `Bash(sh /Users/<ユーザ名>/.claude/workflows/pm/list-sessions.sh)`) も足す。`Bash(*)` のような広い許可があれば、この 2 行は要らない
 - `Write(...)` 形式のルールは評価されない。書き込みの許可は `Edit(...)` で書く
 - `~/.claude` の下への書き込みは保護されていて、許可ルールでも事前承認できない。作業ディレクトリを `~/.claude` の下にしない
 - 作業ディレクトリ: プロジェクトの `tmp/` を使うなら `.gitignore` に入れる。`~/tmp/wf-runs` を使うなら `mkdir -p ~/tmp/wf-runs` で作っておく
@@ -123,10 +138,24 @@ cp sv-mode.md ~/.claude/
 ## 確認
 
 - `sh ~/.claude/workflows/mailbox/test-hook.sh` が `OK` で終わること (jq が無い環境では飛ばす)
+- `sh ~/.claude/workflows/pm/test-scripts.sh` が `OK` で終わること (jq が無い環境ではセッション一覧の検査を飛ばす。Terminal や iTerm のウィンドウは開かない)
+- PM 体制を使うなら、初回の SV の立ち上げで、ターミナルのアプリを操作してよいかを問う許可のダイアログが出る。ユーザが許す
 - Claude Code を再起動し、`/` の補完に `sv-investigate` などが出ることを確かめる
 - 試運転: 小さなプロジェクトで「この中の X について調べたい」と頼み、SV が `sv-mode.md` を読む → SV モードの提案 → 承諾 → `sv-investigate` の起動 → 作業ディレクトリに成果物ができる、まで通ることを確かめる。途中で出た許可の確認は、許可設定に足すか判断する
   - フックを入れた場合は、wf の実行中に run ディレクトリ (作業ディレクトリの `wf-<wf 名>/<run_id>/`) の `mailbox/<担当名>/status` が更新されることも確かめる
 - 任意: `stacks` を指定して wf を起動し、担当の成果物に「スタックパック未配置」が出ないことを確かめる
+
+## PM 体制の使い方に関わる設定 (任意)
+
+- 立ち上げの既定のターミナル: `~/.claude/sv-mode.local.md` に「PM 体制の既定のターミナルは Terminal」または「iTerm」と書く。PM はそれを読んで `--terminal` で渡す。書かなければ Terminal
+- 立ち上げの許可モード: 省けば acceptEdits
+
+### checklist-gate を使う場合
+
+- 承諾の裏付け: checklist-gate が無くても、PM 体制は `pm-mode.md` の規則だけで動く。その場合、PM が中継した承諾を SV が受け入れるかは Claude が規則に従うことに頼り、機械的な裏付けは無い。checklist-gate があると、push などゲートが見張る操作について、ユーザが PM のセッションで実際に打った発言をゲートが照合し、偽の PM や言い換えた承諾では通らない。ゲートが見張らない操作の承諾は、どちらでも規則に頼る
+- 入手: checklist-gate は操作の前に明示的な確認を求める Claude Code のプラグインで、`hirokidoi/claude-plugins` のマーケットプレイスから入れる。PM 体制に対応した版 (3.5.0 以降) が要る
+- PM と SV のセッションが同じ設定ディレクトリ (`CLAUDE_CONFIG_DIR`) を使う必要がある。`launch-sv.sh` で立ち上げた SV は、PM と同じ設定ディレクトリを引き継ぐ
+- 許可モード auto で立ち上げた SV では、auto の安全判定が gate-ack を止める。auto 以外で立ち上げる
 
 ## 利用者の追記 (任意)
 
@@ -147,9 +176,7 @@ cp sv-mode.md ~/.claude/
 - 担当は毎回全文を読むので、短く保つ
 - 許可設定は `Read(~/.claude/roles/**)` で足りる (`~/.claude` がシンボリックリンクなら、実際のパスの `roles/**` のルールも要る。「許可設定」参照)
 
-`~/.claude` の下への書き込みは保護されていて、Claude Code に書かせると毎回確認が出る (「許可設定」の注意と同じ)。
-
 ## 更新と取り外し
 
 - 更新: `UPDATING.md` に従う。同じ名前のスタックパックは上書きされる (自分で足すパックは別の名前で置く。詳細は `stacks/README.md`)
-- 取り外し: CLAUDE.md から足した行を消す。`~/.claude/settings.json` に足した許可ルールと hooks の要素を消す。`~/.claude/sv-mode.md`、`~/.claude/workflows/sv-*.js` と関連文書、`~/.claude/roles/` のキット由来のファイル (designer / implementer / investigator / reviewer / verifier)、`~/.claude/stacks/` のキット由来のパックは、中身を確かめてから削除する。利用者の追記 (`sv-mode.local.md` と `roles/local/`) は自分のファイルなので、要らなければ消す
+- 取り外し: CLAUDE.md から足した行を消す。`~/.claude/settings.json` に足した許可ルールと hooks の要素を消す。`~/.claude/sv-mode.md`、`~/.claude/pm-mode.md`、`~/.claude/workflows/pm/`、`~/.claude/workflows/sv-*.js` と関連文書、`~/.claude/roles/` のキット由来のファイル (designer / implementer / investigator / reviewer / verifier)、`~/.claude/stacks/` のキット由来のパックは、中身を確かめてから削除する。利用者の追記 (`sv-mode.local.md` と `roles/local/`) は自分のファイルなので、要らなければ消す

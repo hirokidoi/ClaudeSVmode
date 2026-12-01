@@ -15,6 +15,7 @@
       "Read(~/.claude/stacks/**)",
       "Read(~/.claude/sv-mode.md)",
       "Read(~/.claude/sv-mode.local.md)",
+      "Read(~/.claude/pm-mode.md)",
       "Edit(tmp/**)",
       "Edit(~/tmp/wf-runs/**)",
       "Bash(git rev-parse *)",
@@ -23,7 +24,9 @@
       "Bash(mkdir -p *)",
       "Bash(cp *)",
       "Bash(diff *)",
-      "Bash(date *)"
+      "Bash(date *)",
+      "Bash(sh ~/.claude/workflows/pm/launch-sv.sh *)",
+      "Bash(sh ~/.claude/workflows/pm/list-sessions.sh)"
     ]
   },
   "hooks": {
