@@ -56,6 +56,26 @@ Claude Code に頼む。キットのリポジトリ (`git clone` したもの) �
 
 新しい版を上に並べる。
 
+### 1.4.1
+
+PM 体制の 2 点の修正。PM と SV のどちらかの名前が途中で変わると (`/rename` など)、古い名前宛ての SendMessage が届かず音信不通になっていたので、変わらない宛先 (`uds:` で始まる) でやりとりする。SV の立ち上げに tmux を足し、Linux でも立ち上げられるようにする。
+
+- 増えたファイル: なし
+- 変わったファイル (手を入れていればマージ)
+  - `pm-mode.md`: 「受け渡し」の宛先の項と、SV の集め方・SV になったときの宛先の参照、立ち上げの tmux、立ち上げに失敗したときの集め方、PM と SV の許可モード (auto 以外で動かす・自分のモードと SV のモードの確かめ方)、SV からユーザに伝えることは PM 経由 (許可ダイアログ・切り替えの依頼・join の拒否を含む)
+  - `workflows/pm/launch-sv.sh`: `--terminal tmux` (既定は macOS で Terminal、ほかで tmux。起動元の `XDG_RUNTIME_DIR` を起動の文で渡す)、`!` を含むパスを拒む (csh 系のシェルで起動の文が壊れるため)
+  - `workflows/pm/list-sessions.sh`: 宛先の列
+  - `workflows/pm/test-scripts.sh`: tmux の立ち上げと宛先の列の検査
+  - `workflows/VERSION`
+- 無くなったファイル: なし
+- 配置しない文書の変更
+  - `INSTALL.md`: 前提・許可設定の絶対パスの例・確認・PM 体制の既定のターミナル・PM と SV の許可モード・checklist-gate を入れるスコープ
+  - `README.md`: 動作環境
+  - `UPDATING.md`: 1.4.1 の項
+- 設定: なし
+- 任意: 立ち上げに tmux を使うなら、`sv-mode.local.md` の既定のターミナルに tmux を書ける。書き方と既定は INSTALL.md の「PM 体制の使い方に関わる設定」
+- roles は変わらない
+
 ### 1.4.0
 
 PM 体制 (プロジェクトごとの SV のセッションを PM のセッションが束ねる進め方) の追加。導入済みの環境に足す形で、利用者の追記・自作のスタックパック・CLAUDE.md の独自の規則・settings.json の既存の許可とフックには触れない。

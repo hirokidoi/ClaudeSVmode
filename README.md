@@ -24,7 +24,7 @@ Claude Code で、ちょっと大きめの作業をチームっぽく進める�
 
 - Claude Code の Workflow 機能が使えること（プランによっては `/config` で有効にする必要がある）
 - macOS または Linux
-- PM 体制の SV の立ち上げとセッションの一覧は macOS だけ
+- PM 体制の SV の立ち上げは、macOS では Terminal・iTerm・tmux、Linux では tmux を使う
 
 ---
 

@@ -36,7 +36,7 @@ workflow (wf) を組み合わせて案件を進める SV (スーパーバイザ�
     - 組織の管理設定 (managed settings) や管理画面で無効にされている: 利用者の設定では有効にできない。管理者に有効化を依頼する
 - wf の Bash は macOS / Linux のシェルを前提にする (`mkdir -p` / `cp` / `diff` / `date`)
 - 連絡帳のフックは jq を使う。jq が無ければ、フックを入れていないのと同じ動きになる (「フック設定」参照)
-- PM 体制のスクリプト (`workflows/pm/`) は macOS 向け。SV の立ち上げは osascript で Terminal か iTerm を操作し、セッション一覧は jq を使う。PM 体制を使わなければ要らない
+- PM 体制のスクリプト (`workflows/pm/`) は macOS と Linux で動く。SV の立ち上げは、macOS では osascript で Terminal か iTerm を操作するか tmux を使い、Linux では tmux を使う。セッション一覧は jq を使う。PM 体制を使わなければ要らない
 - レビュー系 wf は、git があれば差分を、無ければ対象ファイルの全文をレビューする
 - プロンプトと文書は日本語。成果物の言語は導入先の言語設定に従う
 
@@ -111,7 +111,7 @@ cp sv-mode.md pm-mode.md ~/.claude/
 | `Bash(date *)` | SV による `run_id` の採番 |
 
 - `~/.claude` がシンボリックリンクの場合: 許可ルールは、指定したパスと実際のパスの両方に一致したときだけ効く。`Read(~/.claude/roles/**)` や `Read(~/.claude/stacks/**)` などに加えて、実際のパスのルール (例: `Read(//<実際の絶対パス>/roles/**)`、`Read(//<実際の絶対パス>/stacks/**)`) も足す
-- PM 体制の Bash の 2 行は、`~` を含む規則がエージェントの打つ同じ形のコマンドに効くかを確かめられていない。`~` の形に加えて、絶対パスの形 (例: `Bash(sh /Users/<ユーザ名>/.claude/workflows/pm/launch-sv.sh *)` と `Bash(sh /Users/<ユーザ名>/.claude/workflows/pm/list-sessions.sh)`) も足す。`Bash(*)` のような広い許可があれば、この 2 行は要らない
+- PM 体制の Bash の 2 行は、`~` を含む規則がエージェントの打つ同じ形のコマンドに効くかを確かめられていない。`~` の形に加えて、絶対パスの形 (例: `Bash(sh <ホームの絶対パス>/.claude/workflows/pm/launch-sv.sh *)` と `Bash(sh <ホームの絶対パス>/.claude/workflows/pm/list-sessions.sh)`) も足す。`Bash(*)` のような広い許可があれば、この 2 行は要らない
 - `Write(...)` 形式のルールは評価されない。書き込みの許可は `Edit(...)` で書く
 - `~/.claude` の下への書き込みは保護されていて、許可ルールでも事前承認できない。作業ディレクトリを `~/.claude` の下にしない
 - 作業ディレクトリ: プロジェクトの `tmp/` を使うなら `.gitignore` に入れる。`~/tmp/wf-runs` を使うなら `mkdir -p ~/tmp/wf-runs` で作っておく
@@ -138,8 +138,8 @@ cp sv-mode.md pm-mode.md ~/.claude/
 ## 確認
 
 - `sh ~/.claude/workflows/mailbox/test-hook.sh` が `OK` で終わること (jq が無い環境では飛ばす)
-- `sh ~/.claude/workflows/pm/test-scripts.sh` が `OK` で終わること (jq が無い環境ではセッション一覧の検査を飛ばす。Terminal や iTerm のウィンドウは開かない)
-- PM 体制を使うなら、初回の SV の立ち上げで、ターミナルのアプリを操作してよいかを問う許可のダイアログが出る。ユーザが許す
+- `sh ~/.claude/workflows/pm/test-scripts.sh` が `OK` で終わること (jq が無い環境ではセッション一覧の検査を、tmux が無い環境では tmux の立ち上げの検査を飛ばす。Terminal や iTerm のウィンドウは開かず、tmux は検査専用のサーバだけを使う)
+- PM 体制を Terminal か iTerm で使うなら、初回の SV の立ち上げで、ターミナルのアプリを操作してよいかを問う許可のダイアログが出る。ユーザが許す
 - Claude Code を再起動し、`/` の補完に `sv-investigate` などが出ることを確かめる
 - 試運転: 小さなプロジェクトで「この中の X について調べたい」と頼み、SV が `sv-mode.md` を読む → SV モードの提案 → 承諾 → `sv-investigate` の起動 → 作業ディレクトリに成果物ができる、まで通ることを確かめる。途中で出た許可の確認は、許可設定に足すか判断する
   - フックを入れた場合は、wf の実行中に run ディレクトリ (作業ディレクトリの `wf-<wf 名>/<run_id>/`) の `mailbox/<担当名>/status` が更新されることも確かめる
@@ -147,15 +147,17 @@ cp sv-mode.md pm-mode.md ~/.claude/
 
 ## PM 体制の使い方に関わる設定 (任意)
 
-- 立ち上げの既定のターミナル: `~/.claude/sv-mode.local.md` に「PM 体制の既定のターミナルは Terminal」または「iTerm」と書く。PM はそれを読んで `--terminal` で渡す。書かなければ Terminal
+- 立ち上げの既定のターミナル: `~/.claude/sv-mode.local.md` に「PM 体制の既定のターミナルは Terminal」・「iTerm」・「tmux」のどれかを書く。PM はそれを読んで `--terminal` で渡す。書かなければ、macOS では Terminal、Linux では tmux
+  - tmux: PM が tmux の中にいれば新しいウィンドウを開く。外にいれば切り離したセッションを作り、つなぐコマンドを PM がユーザに伝える
 - 立ち上げの許可モード: 省けば acceptEdits
+- 許可モード: PM と SV は auto 以外で使う (auto の安全判定が、作業フォルダや wf の成果物への書き込みを止めることがある)。利用者の既定が auto なら、自分で起動したセッションも auto になる。確かめ方と切り替えの頼み方は `pm-mode.md` の 3
 
 ### checklist-gate を使う場合
 
 - 承諾の裏付け: checklist-gate が無くても、PM 体制は `pm-mode.md` の規則だけで動く。その場合、PM が中継した承諾を SV が受け入れるかは Claude が規則に従うことに頼り、機械的な裏付けは無い。checklist-gate があると、push などゲートが見張る操作について、ユーザが PM のセッションで実際に打った発言をゲートが照合し、偽の PM や言い換えた承諾では通らない。ゲートが見張らない操作の承諾は、どちらでも規則に頼る
-- 入手: checklist-gate は操作の前に明示的な確認を求める Claude Code のプラグインで、`hirokidoi/claude-plugins` のマーケットプレイスから入れる。PM 体制に対応した版 (3.5.0 以降) が要る
+- 入手: checklist-gate は操作の前に明示的な確認を求める Claude Code のプラグインで、`hirokidoi/claude-plugins` のマーケットプレイスから入れる。PM 体制に対応した版 (3.5.0 以降) が要る。PM と SV は別々のフォルダで起動するので、ユーザのスコープで入れる
 - PM と SV のセッションが同じ設定ディレクトリ (`CLAUDE_CONFIG_DIR`) を使う必要がある。`launch-sv.sh` で立ち上げた SV は、PM と同じ設定ディレクトリを引き継ぐ
-- 許可モード auto で立ち上げた SV では、auto の安全判定が gate-ack を止める。auto 以外で立ち上げる
+- auto のままだと gate-ack も止められる
 
 ## 利用者の追記 (任意)
 

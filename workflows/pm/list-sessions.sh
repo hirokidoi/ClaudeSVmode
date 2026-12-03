@@ -25,7 +25,7 @@ done
 
 [ -d "$DIR" ] || { echo "セッションの記録が見つかりません: $DIR"; exit 0; }
 
-echo "名前 | 作業フォルダ | 起動元 | 起動時刻 | 許可モード | 状態"
+echo "名前 | 宛先 | 作業フォルダ | 起動元 | 起動時刻 | 許可モード | 状態"
 for f in "$DIR"/*.json; do
   [ -e "$f" ] || continue
   b=$(basename "$f" .json)
@@ -34,15 +34,17 @@ for f in "$DIR"/*.json; do
 
   fields=$(jq -r '
     def s: if type == "string" and . != "" then . else "'"$UNKNOWN"'" end;
-    [(.name | s), (.cwd | s), (.entrypoint | s), (.status | s)] | @tsv' "$f" 2>/dev/null) \
+    [(.name | s), (.cwd | s), (.entrypoint | s), (.status | s),
+     (.messagingSocketPath | if type == "string" and . != "" then "uds:" + . else "'"$UNKNOWN"'" end)] | @tsv' "$f" 2>/dev/null) \
     || fields=
   if [ -z "$fields" ]; then
-    fields=$(printf '%s\t%s\t%s\t%s' "$UNKNOWN" "$UNKNOWN" "$UNKNOWN" "$UNKNOWN")
+    fields=$(printf '%s\t%s\t%s\t%s\t%s' "$UNKNOWN" "$UNKNOWN" "$UNKNOWN" "$UNKNOWN" "$UNKNOWN")
   fi
   name=$(printf '%s' "$fields" | cut -f1)
   cwd=$(printf '%s' "$fields" | cut -f2)
   entry=$(printf '%s' "$fields" | cut -f3)
   status=$(printf '%s' "$fields" | cut -f4)
+  addr=$(printf '%s' "$fields" | cut -f5)
 
   cmd=$(ps -o command= -p "$b" 2>/dev/null)
   if [ -z "$cmd" ]; then
@@ -61,6 +63,6 @@ for f in "$DIR"/*.json; do
   mark=
   case "$ANCESTORS" in *" $b "*) mark=" | このセッション" ;; esac
 
-  printf '%s | %s | %s | %s | %s | %s%s\n' \
-    "$(clean "$name")" "$(clean "$cwd")" "$(clean "$entry")" "$(clean "$started")" "$mode" "$(clean "$status")" "$mark"
+  printf '%s | %s | %s | %s | %s | %s | %s%s\n' \
+    "$(clean "$name")" "$(clean "$addr")" "$(clean "$cwd")" "$(clean "$entry")" "$(clean "$started")" "$mode" "$(clean "$status")" "$mark"
 done

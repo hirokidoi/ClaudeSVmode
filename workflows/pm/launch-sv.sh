@@ -1,10 +1,11 @@
 #!/bin/sh
 # PM 体制の SV の立ち上げ。ターミナルの新しいウィンドウで claude を起動する。
-# 使い方: sh launch-sv.sh <フォルダ> [--terminal terminal|iterm] [--permission-mode <モード>] [--dry-run]
+# 使い方: sh launch-sv.sh <フォルダ> [--terminal terminal|iterm|tmux] [--permission-mode <モード>] [--dry-run]
 # 発言を渡す経路は持たない。--run は打ち込む文の内部用で、直接は呼ばない。
 
 SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
-DEFAULT_TERMINAL=terminal
+USAGE="使い方: sh launch-sv.sh <フォルダ> [--terminal terminal|iterm|tmux] [--permission-mode <モード>] [--dry-run]"
+if [ "$(uname)" = "Darwin" ]; then DEFAULT_TERMINAL=terminal; else DEFAULT_TERMINAL=tmux; fi
 DEFAULT_MODE=acceptEdits
 MODES="default acceptEdits plan auto"
 
@@ -14,6 +15,7 @@ die() { echo "launch-sv: $1" >&2; exit 2; }
 check_plain() { # 名前 値
   case "$2" in *"'"*) die "$1 に ' を含められません" ;; esac
   case "$2" in *'\'*) die "$1 に \\ を含められません" ;; esac
+  case "$2" in *'!'*) die "$1 に ! を含められません" ;; esac
   _a=$(printf '%s' "$2" | wc -c)
   _b=$(printf '%s' "$2" | LC_ALL=C tr -d '[:cntrl:]' | wc -c)
   [ $((_a + 0)) -eq $((_b + 0)) ] || die "$1 に改行・制御文字を含められません"
@@ -55,10 +57,10 @@ while [ $# -gt 0 ]; do
       dir=$1; have_dir=1; shift ;;
   esac
 done
-[ $have_dir -eq 1 ] || die "使い方: sh launch-sv.sh <フォルダ> [--terminal terminal|iterm] [--permission-mode <モード>] [--dry-run]"
+[ $have_dir -eq 1 ] || die "$USAGE"
 
 terminal=$(printf '%s' "$terminal" | tr '[:upper:]' '[:lower:]')
-case "$terminal" in terminal|iterm) ;; *) die "--terminal は Terminal か iTerm (大文字小文字は問わない)" ;; esac
+case "$terminal" in terminal|iterm|tmux) ;; *) die "--terminal は Terminal・iTerm・tmux のいずれか (大文字小文字は問わない)" ;; esac
 check_mode "$mode"
 check_plain フォルダ "$dir"
 [ -d "$dir" ] || die "フォルダがありません: $dir"
@@ -70,6 +72,10 @@ check_plain 設定ディレクトリ "$cfg"
 case "$cfg" in ''|/*) ;; *) die "CLAUDE_CONFIG_DIR は絶対パスにしてください: $cfg" ;; esac
 
 line="sh '$SELF' --run '$dir' '$mode' '$cfg'"
+if [ "$terminal" = tmux ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+  check_plain XDG_RUNTIME_DIR "$XDG_RUNTIME_DIR"
+  line="env XDG_RUNTIME_DIR='$XDG_RUNTIME_DIR' $line"
+fi
 
 if [ $dry -eq 1 ]; then
   echo "ターミナル: $terminal"
@@ -77,10 +83,38 @@ if [ $dry -eq 1 ]; then
   exit 0
 fi
 
-[ "$(uname)" = "Darwin" ] || die "立ち上げは macOS (osascript) だけです"
-
-# ターミナルのアプリが起動元の環境を丸ごと引き継ぐため、残すものだけを渡す
+# ターミナルのアプリと tmux のサーバが起動元の環境を丸ごと引き継ぐため、残すものだけを渡す
 set -- HOME="$HOME" USER="${USER:-}" LOGNAME="${LOGNAME:-}" PATH="$PATH" LANG="${LANG:-}"
+
+if [ "$terminal" = tmux ]; then
+  command -v tmux >/dev/null 2>&1 || die "tmux がありません。tmux を入れるか、ユーザに別のターミナルで claude を起動してもらい、一覧から招いてください"
+  set -- "$@" SHELL="${SHELL:-}"
+  [ -n "${TMUX_TMPDIR:-}" ] && set -- "$@" TMUX_TMPDIR="$TMUX_TMPDIR"
+  if [ -n "${TMUX:-}" ]; then
+    set -- "$@" TMUX="$TMUX"
+    pane=$(env -i "$@" tmux new-window -c "$dir" -P -F '#{pane_id}') \
+      || die "tmux のウィンドウを開けませんでした"
+    session=
+  else
+    out=$(env -i "$@" tmux new-session -d -c "$dir" -P -F '#{session_name} #{pane_id}') \
+      || die "tmux のセッションを作れませんでした"
+    session=${out% *} pane=${out##* }
+  fi
+  env -i "$@" tmux send-keys -t "$pane" -l "$line" \
+    && env -i "$@" tmux send-keys -t "$pane" Enter \
+    || die "tmux のペインに起動の文を打ち込めませんでした"
+  if [ -z "$session" ]; then
+    echo "ウィンドウを開きました (tmux): $dir"
+  else
+    echo "tmux のセッションを切り離して立ち上げました: $dir"
+    echo "ユーザに伝えてください。つなぐには: tmux attach -t $session"
+  fi
+  echo "初めてのフォルダでは、信頼の確認がそのウィンドウに出ます。ユーザが押してください。"
+  echo "立ち上がったら list-sessions.sh で名前と宛先を確かめてください。"
+  exit 0
+fi
+
+[ "$(uname)" = "Darwin" ] || die "Terminal と iTerm は macOS だけです (ほかでは --terminal tmux)"
 
 if [ "$terminal" = terminal ]; then
   env -i "$@" osascript - "$line" >/dev/null <<'EOF' || die "Terminal を操作できませんでした (自動操作の許可を確かめてください)"
@@ -105,4 +139,4 @@ fi
 
 echo "ウィンドウを開きました ($terminal): $dir"
 echo "初めてのフォルダでは、信頼の確認がそのウィンドウに出ます。ユーザが押してください。"
-echo "立ち上がったら list-sessions.sh で名前を確かめてください。"
+echo "立ち上がったら list-sessions.sh で名前と宛先を確かめてください。"
