@@ -8,6 +8,8 @@
 - 複数ファイル/コンポーネントに変更が必要
 - sv-mode.md の wf カタログの `sv-implement` にあたる
 
+試作モード (`mode: 'prototype'`) は、捨てる前提の区画に試作を作り、確かめたい問いと触り方を返す。テストと commit は持たず、置き場は SV が用意して渡す。通常モードの流れとプロンプトは試作モードの影響を受けない。
+
 ## 2. 引数スキーマ (`wf_specific`)
 
 ```json
@@ -27,7 +29,13 @@
     { "command": "<ビルドのコマンド>", "kind": "build | test | launch", "cwd": "<実行場所の絶対パス>" }
   ],
   "test_timing": "post-pipeline | per-component",
-  "commit_strategy": "per-component | all-at-once | none"
+  "commit_strategy": "per-component | all-at-once | none",
+  "mode": "normal | prototype",
+  "prototype_options": {
+    "questions": ["試作で確かめたい問い"],
+    "placement": "worktree | directory | in_place",
+    "work_root": "試作を作る場所の絶対パス (SV が用意済み)"
+  }
 }
 ```
 
@@ -43,6 +51,15 @@
   - `per-component`: コンポーネントごとに 1 commit
   - `all-at-once`: 全体で 1 commit
   - `none`: SV が後で commit (デフォルト)
+- `mode` — `normal` (デフォルト) / `prototype`。`prototype_options` は `meta.argsSchema` と `_WF_ARGS_SCHEMA` の両方に持つ (_common.md §19.4)
+- `prototype_options` — `mode='prototype'` のときだけ渡す。キー名を `prototype` にしない (meta の予約語で、wf が読み込めなくなる)。`questions` (確かめたい問い。空は不可)・`placement`・`work_root` はすべて必須
+  - 置き場の種類 (`placement`): `worktree` (git 管理下の既定) / `directory` (git 管理外の既定) / `in_place` (今の作業ツリー。ユーザが明示したときだけ)
+  - 非自明な点: 共通の検証は、親の `prototype_options` が無いとき `questions` 等の required を検査しない。モードとの組み合わせは wf 内で検査する
+- 試作モードの追加検査 (通常モードでは何も足さない。違反は args 構造不足の escalation)
+  - `prototype_options` が `null` のときは「無い」と同じに扱う (参照で例外にしない)
+  - `mode='prototype'` なのに `prototype_options` が無い / `prototype_options` があるのに `mode` が `prototype` でない
+  - 試作モードで受け付けない引数 (黙って無視しない): `run_tests_after=true`・空でない `test_commands`・`test_timing`・`none` 以外の `commit_strategy`
+  - `work_root` は絶対パス。末尾の `/` を除いて `project_root` と比べる (非自明: `/a/b` と `/a/b/` は同じ場所)。`in_place` は `project_root` と一致が必要 (`project_root` が無いときも不可)。それ以外は一致してはいけない (隔離のつもりで本番の作業ツリーを渡す取り違えの防止)
 
 ## 3. 返り値スキーマ
 
@@ -77,6 +94,17 @@ SV は各 `implMdPath` を Read して変更内容を確認し、`postPipelineTe
 - ## 変更内容の要約 (Before/After)
 - ## 未解決事項 (あれば)
 - ## 判定 JSON: `{component, files_changed, design_mismatch, design_mismatch_reason}`
+
+**試作モードの impl md の構成:**
+- ## 担当コンポーネント
+- ## 変更ファイル一覧 (追加/削除行数)
+- ## 確かめたい問いと試作の対応
+- ## 触り方 (1 手順ずつ「操作 → 見る点 → 返してほしい結果」)
+- ## 試作で省いたこと (本番に移すときに育てるか作り直すかの材料)
+- ## 未解決事項 (あれば)
+- ## 判定 JSON: 通常と同じキー。`design_mismatch` は、作業場所の外の変更または指示書に無い削除が必要になったときに真にする
+
+試作モードでは `postPipelineTestMdPath` と `commitMdPath` は null。success と `implemented` の `checkpoint_stop` の summary は「試作完了」の文言になる (`checkpoint_stop` は後ろに「、ユーザ確認待ち」が付く)。
 
 ## 4. 内部エージェント構成
 
@@ -116,6 +144,11 @@ per-component のレビューは持たない。品質は以下で担保する:
 - post-pipeline テスト実行 (テスト failure で escalation)
 - 実装後の sv-comprehensive-review (SV が別 wf として起動)
 
+**試作モード:**
+
+- 実装フェーズだけを通る。テストと commit のフェーズは、追加検査で `run_tests_after` が真にならず `commit_strategy` が `none` に限られるので、テストと commit の分岐の条件に当たらず実行されない (試作専用の分岐は持たない)
+- 実装担当のロール注記は、試作に意味を持つ範囲での適用とする (テストは書かない)
+
 **test_timing の使い分け** (詳細は _common.md §20):
 - デフォルト `post-pipeline`: 依存を持つコンポーネント同士でも false-fail が出ない
 - `per-component`: 全コンポーネントが完全に独立している場合のみ選択
@@ -127,7 +160,7 @@ per-component のレビューは持たない。品質は以下で担保する:
 
 ## 5. エスカレ条件 (wf 固有)
 
-- **設計書と実装対象ファイルの乖離** — 実装担当が「設計書に記載のないファイルが変更対象になっている」を検出 (`design_mismatch=true`)。バッチ数に関係なく、検出したバッチの完了時点で即エスカレ
+- **設計書と実装対象ファイルの乖離** — 実装担当が「設計書に記載のないファイルが変更対象になっている」(試作モードでは「作業場所の外の変更、または指示に無いファイルの削除が必要」) を検出 (`design_mismatch=true`)。バッチ数に関係なく、検出したバッチの完了時点で即エスカレ
   → 設計フェーズに戻すべき (エスカレで再設計推奨)。理由に該当コンポーネント名を示す
 - **テスト失敗** — per-component / post-pipeline のどちらかで test が失敗。判定はテスト担当の構造化出力 (`pass`) で行う
   → 判断書に「実装は完了、テスト失敗」を明示 (実装のやり直しか、テスト側の見直しかを SV に選択させる)。componentOutputs と postPipelineTestMdPath も返す
@@ -136,6 +169,7 @@ per-component のレビューは持たない。品質は以下で担保する:
 - **コンポーネントの失敗** — 複数バッチのときは失敗したバッチで後続をスキップしてエスカレ。バッチが 1 つでも、失敗したコンポーネントがあればテストと commit に進まずエスカレ (summary に失敗したコンポーネント名)
 - **循環依存** — components の dependencies に循環を検出したら即エスカレ
 - **test_commands 未指定・不正** — `run_tests_after=true` で test_commands が無いとき、または要素の形が不正なときは args 構造不足
+- **試作モードの引数の不整合** — §2 の試作モードの追加検査に違反したときは args 構造不足
 
 ## 6. `meta` ブロック
 
@@ -143,7 +177,7 @@ per-component のレビューは持たない。品質は以下で担保する:
 export const meta = {
   name: 'sv-implement',
   description: '設計から依存順のバッチ単位で並列に実装し、コンポーネント別 md 一覧と post-pipeline テスト結果 md を返す',
-  whenToUse: '設計確定後の実装フェーズ',
+  whenToUse: '設計確定後の実装フェーズ。試作モードは、捨てる前提の試作で問いを確かめたい時',
   phases: [
     { title: '実装' },
     { title: 'テスト' },
@@ -156,17 +190,19 @@ export const meta = {
 ## 7. スクリプト骨格 (擬似コード)
 
 ```javascript
-const { design_path, components, run_tests_after, test_commands, test_timing, commit_strategy } = svArgs.wf_specific
+const { design_path, components, run_tests_after, test_commands, test_timing, commit_strategy, mode, prototype_options } = svArgs.wf_specific
 const dir = runDir(_WF_NAME)
 
 const { steps: testSteps, errors: testCommandErrors } = normalizeTestCommands(test_commands || [])   // 文字列は { command, kind: 'test' }。要素の形の不正をエラーにする
 const wfSpecificErrors = <components の name の重複 + name のファイル名検査 (fileNameErrors) + dependencies に存在しない name + run_tests_after=true なのに test_commands が空> + testCommandErrors
 if (wfSpecificErrors.length > 0) return argsValidationEscalation(wfSpecificErrors)
 const testTiming = test_timing || 'post-pipeline'
+const isPrototype = mode === 'prototype'
+if (isPrototype || prototype_options != null) wfSpecificErrors.push(...<§2 の試作モードの追加検査>)   // 通常モードでは何も足さない (上の escalation 判定より前に評価する)
 const batches = topoSortToBatches(components)   // dependencies を尊重
 
 async function implementComponent(comp) {
-  const impl = await svAgent(buildImplementerPrompt({ comp, design_path, dir }),
+  const impl = await svAgent(isPrototype ? buildPrototypeImplementerPrompt(comp) : buildImplementerPrompt({ comp, design_path, dir }),   // 試作モードだけ別のテンプレート
     'implementer', `impl-${comp.name}`, { schema: IMPLEMENTER_SCHEMA })   // design_mismatch: boolean を必須で返させる
   if (impl == null) return { comp, error: 'impl_failed' }
   if (impl.design_mismatch) return { comp, error: 'design_mismatch', implMdPath: <impl md のパス> }   // 乖離の理由は impl md の判定 JSON。バッチ完了時にエスカレ
@@ -224,9 +260,9 @@ if (commit_strategy && commit_strategy !== 'none') {
 }
 
 if (svArgs.checkpoint_declarations?.includes('implemented')) {
-  return { status: 'checkpoint_stop', summary: '実装完了、ユーザ確認待ち', componentOutputs, postPipelineTestMdPath, commitMdPath, checkpoint: { name: 'implemented', reason: 'ユーザ宣言のチェックポイント' } }
+  return { status: 'checkpoint_stop', summary: `${isPrototype ? '試作完了' : '実装完了'}、ユーザ確認待ち`, componentOutputs, postPipelineTestMdPath, commitMdPath, checkpoint: { name: 'implemented', reason: 'ユーザ宣言のチェックポイント' } }
 }
-return { status: 'success', summary: `${components.length} コンポーネント実装完了`, componentOutputs, postPipelineTestMdPath, commitMdPath }
+return { status: 'success', summary: isPrototype ? `試作完了 (${components.length} コンポーネント)` : `${components.length} コンポーネント実装完了`, componentOutputs, postPipelineTestMdPath, commitMdPath }
 ```
 
 **topoSortToBatches の想定:**
@@ -240,6 +276,12 @@ return { status: 'success', summary: `${components.length} コンポーネント
 **commit メッセージ生成:**
 
 - commit 担当エージェントは導入先の CLAUDE.md・プロジェクト規約に従ってメッセージを書く (規約が無ければ直近の commit の書式に合わせる)
+
+**試作モードの置き場:**
+
+- 置き場 (worktree など) は SV が起動前に用意して渡し、wf は担当に「この中だけで作る」と伝える。理由: スクリプトはコマンドを実行できず、担当に git 操作をさせるには並列の担当より前に 1 人足す必要がある。worktree の作成と片付けは承諾の要る git 操作で、案件の完了時の片付けも SV が行うので、作るのも SV にそろえて責任の所在を 1 つにする
+- 試作専用の wf は作らない。実装担当・バッチ・`design_mismatch` の仕組みを複製せずに済み、テストと commit は通常モードと同じ分岐の条件から外れる
+- `work_root` は担当のプロンプトにパスとして埋め込むだけで、スクリプトがシェルに渡さない。検査は取り違えの防止に絞る
 
 **ファイル競合の回避:**
 

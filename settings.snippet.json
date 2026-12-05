@@ -10,6 +10,8 @@
       "Workflow(sv-comprehensive-review)",
       "Workflow(sv-review-plan)",
       "Workflow(sv-review-changes)",
+      "Workflow(sv-shape)",
+      "Workflow(sv-acceptance)",
       "Read(~/.claude/roles/**)",
       "Read(~/.claude/workflows/**)",
       "Read(~/.claude/stacks/**)",

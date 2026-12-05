@@ -56,6 +56,36 @@ Claude Code に頼む。キットのリポジトリ (`git clone` したもの) �
 
 新しい版を上に並べる。
 
+### 1.5.0
+
+ふわっとした依頼から完成まで、止まる点を絞って進めるための規則と wf の追加。止まる点・導入先の制約の規則、イチオシを磨く `sv-shape`、受け入れ基準を動作で確かめる `sv-acceptance`、`sv-implement` の試作モード。
+
+- 増えたファイル (そのままコピー)
+  - `workflows/sv-shape.js`・`workflows/sv-acceptance.js`
+  - `workflows/design-docs/sv-shape.md`・`workflows/design-docs/sv-acceptance.md`
+  - `workflows/usage/` の下のすべて (wf ごとの使い方と連絡帳。`USAGE.md` から分けたもの)
+- 変わったファイル (手を入れていればマージ)
+  - `sv-mode.md`: 使い方の読み方 (共通の `USAGE.md` と `usage/mailbox.md` はセッションで初めて wf を起動する前に、`usage/<wf名>.md` はその wf を計画に入れる前に読む)、止まる点・導入先の制約 (C)、自律進行シグナルの判定基準の「止める場所」(止まる点)、止まらない条件、試作の扱いとレビュー必須の対象外、wf カタログ (各 wf の重さの目安と、工程に入れる前にコストに見合うかを判断する規則) と呼び出し順、`sv-shape` の使いどころと `sv-acceptance` を置く位置 (呼び出し順の表と、その下の注記)。wf の動かし方の細目は USAGE.md へ移し、全体の言い回しを圧縮している (移した細目の規則は変わらない)。節の並びを判断の順に変えている (止まる点・導入先の制約・エスカレーションを C に、設計を省ける条件と試作を呼び出し順の後に)。並べ替えと重なりの削除では規則は変わらない。このほかに変わる規則: 実施フェーズ (wf が止まる条件を実行中のターンの中断に特定、割り込みで Agent ツールを使うときのロール定義と `Explore`。レビュー wf の実行中の変更で止めて回し直す定めは削った)、レビュー必須 (起動後に対象を変えない原則と、実行中の小さな変更を連絡帳で伝える扱い)、品質担保 (ツール実行が無いか短すぎる完了と成果物の path の確かめ、wf の後に残るテストのプロセス)
+  - `workflows/sv-implement.js`: 試作モード (`mode`・`prototype_options`)。通常モードの振る舞いは変わらない
+  - `workflows/USAGE.md`・`workflows/README.md`: `USAGE.md` はどの wf でも要る部分だけにし、wf ごとの引数・返り値・判定・固有の間違いは `usage/<wf名>.md` へ、連絡帳は `usage/mailbox.md` へ分けた (SV が使う wf の分だけ読むため。`USAGE.md` に手を入れていれば、移った先のファイルにマージする)。新しい wf の引数・返り値・判定の読み方・モデルの役割、受け入れ基準の書式、起動の前に確かめること (担当の数を決める引数の絞り方)、「よくある間違い」の `args` の長い配列、試作モードと置き場の用意、`sv-implement` の components の切り方・外部システム調査の前の確認・連絡帳の見張り方 (sv-mode.md から移したもの)。`workflows/README.md` の共通引数・返り値・ユーザから見た挙動・SV の責務の要約は削り、モデル方針は基本方針の 1 項にまとめた
+  - `workflows/check-prelude.sh`: 新しい wf の持つブロック
+  - `workflows/_prelude.js.md`: 使用方法の表 (prelude のコードは変わらない)
+  - `workflows/design-docs/_common.md`・`workflows/design-docs/sv-implement.md`: 担当の表・設計判断ほか (「wf カタログの粒度」の置き場の線引きを含む)
+  - `stacks/README.md`: 読み手の対応と、受け入れ確認向けの知識の置き方
+  - `workflows/VERSION`
+- 無くなったファイル: なし
+- 配置しない文書の変更
+  - `INSTALL.md`: 状況に応じて足す許可、連絡帳の使い方の参照先
+  - `README.md`: 特徴と使い方
+  - `UPDATING.md`: 1.5.0 の項
+- 配置しないその他のファイルの変更
+  - `settings.snippet.json`: `Workflow(sv-shape)`・`Workflow(sv-acceptance)`
+- 設定
+  - `settings.json` の `permissions.allow` に `Workflow(sv-shape)` と `Workflow(sv-acceptance)` を足す。手順は `INSTALL.md` の「許可設定」
+  - `CLAUDE.md` への追加はない
+- roles は変わらない
+- 使い方の変化: 🟢 の項目は変わらない
+
 ### 1.4.1
 
 PM 体制の 2 点の修正。PM と SV のどちらかの名前が途中で変わると (`/rename` など)、古い名前宛ての SendMessage が届かず音信不通になっていたので、変わらない宛先 (`uds:` で始まる) でやりとりする。SV の立ち上げに tmux を足し、Linux でも立ち上げられるようにする。

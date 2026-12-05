@@ -225,7 +225,7 @@ function svAgent(prompt, role, label, extra) {
 
 ## レビュー観点カタログ
 
-sv-design / sv-prototype-ui / sv-review-plan / sv-review-changes / sv-comprehensive-review が使う。観点の深掘りは reviewer.md の「レビューの観点」を読ませる前提で、定義は 1 行に留める。
+sv-design / sv-prototype-ui / sv-shape / sv-review-plan / sv-review-changes / sv-comprehensive-review が使う。観点の深掘りは reviewer.md の「レビューの観点」を読ませる前提で、定義は 1 行に留める。
 
 ```javascript
 // >>> sv-prelude:review-checks
@@ -463,7 +463,7 @@ performed と、判定理由 (1〜2 文) を返す
 
 1. 「Prelude」のコードブロックを丸ごと、`sv-*.js` の `export const meta = {...}` と、それと同じ内容の `_WF_NAME` (meta.name と同じ値) および `_WF_ARGS_SCHEMA` の直後にペースト (全 wf 共通)
 2. レビュー系 wf は次の順で続けてコピーする (使う節だけ):
-   - 「レビュー観点カタログ」: sv-design / sv-prototype-ui / sv-review-plan / sv-review-changes / sv-comprehensive-review
+   - 「レビュー観点カタログ」: sv-design / sv-prototype-ui / sv-shape / sv-review-plan / sv-review-changes / sv-comprehensive-review
    - 「コード diff レビュー用ヘルパ」: sv-review-changes / sv-comprehensive-review
    - 「コード diff レビュー用プロンプト」: sv-review-changes
    - 「レビュー系 wf 用ヘルパ (セルフチェック確認)」: sv-review-changes / sv-review-plan / sv-comprehensive-review
@@ -473,8 +473,8 @@ performed と、判定理由 (1〜2 文) を返す
 
 | wf | core | review-checks | diff-review-helpers | diff-review-prompt | selfcheck-gate |
 |---|---|---|---|---|---|
-| sv-investigate / sv-explore-approach / sv-implement / sv-discuss | ○ | | | | |
-| sv-prototype-ui / sv-design | ○ | ○ | | | |
+| sv-investigate / sv-explore-approach / sv-implement / sv-discuss / sv-acceptance | ○ | | | | |
+| sv-prototype-ui / sv-design / sv-shape | ○ | ○ | | | |
 | sv-review-plan | ○ | ○ | | | ○ |
 | sv-comprehensive-review | ○ | ○ | ○ | | ○ |
 | sv-review-changes | ○ | ○ | ○ | ○ | ○ |

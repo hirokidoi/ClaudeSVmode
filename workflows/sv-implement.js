@@ -1,7 +1,7 @@
 export const meta = {
   name: 'sv-implement',
   description: '設計から依存順のバッチ単位で並列に実装し、コンポーネント別 md 一覧と post-pipeline テスト結果 md を返す',
-  whenToUse: '設計確定後の実装フェーズ',
+  whenToUse: '設計確定後の実装フェーズ。試作モードは、捨てる前提の試作で問いを確かめたい時',
   phases: [
     { title: '実装' },
     { title: 'テスト' },
@@ -20,6 +20,17 @@ export const meta = {
       test_commands: { type: 'array', required: false, description: 'run_tests_after=true のとき実行する手順の配列。要素は文字列か { command, kind: build|test|launch, cwd }。文字列は kind=test。cwd の既定は project_root' },
       test_timing: { type: 'enum', values: ['post-pipeline', 'per-component'], required: false, description: 'デフォルト post-pipeline (全 impl 完了後に 1 回)' },
       commit_strategy: { type: 'enum', values: ['per-component', 'all-at-once', 'none'], required: false, description: 'デフォルト none' },
+      mode: { type: 'enum', values: ['normal', 'prototype'], required: false, description: 'デフォルト normal。prototype は捨てる前提の試作 (テスト・commit なし)' },
+      prototype_options: {
+        type: 'object',
+        required: false,
+        description: 'mode=prototype のときだけ渡す',
+        properties: {
+          questions: { type: 'array', required: true, description: '試作で確かめたい問い', items: { type: 'string' } },
+          placement: { type: 'enum', values: ['worktree', 'directory', 'in_place'], required: true, description: '置き場の種類' },
+          work_root: { type: 'string', required: true, description: '試作を作る場所の絶対パス (SV が用意済み)' },
+        },
+      },
     },
   },
 }
@@ -36,6 +47,16 @@ const _WF_ARGS_SCHEMA = {
     test_commands: { type: 'array', required: false },
     test_timing: { type: 'enum', values: ['post-pipeline', 'per-component'], required: false },
     commit_strategy: { type: 'enum', values: ['per-component', 'all-at-once', 'none'], required: false },
+    mode: { type: 'enum', values: ['normal', 'prototype'], required: false },
+    prototype_options: {
+      type: 'object',
+      required: false,
+      properties: {
+        questions: { type: 'array', required: true, items: { type: 'string' } },
+        placement: { type: 'enum', values: ['worktree', 'directory', 'in_place'], required: true },
+        work_root: { type: 'string', required: true },
+      },
+    },
   },
 }
 
@@ -317,7 +338,10 @@ const {
   test_commands,
   test_timing,
   commit_strategy,
+  mode,
+  prototype_options,
 } = svArgs.wf_specific
+const _isPrototype = mode === 'prototype'
 const dir = runDir(_WF_NAME)
 const testTiming = test_timing || 'post-pipeline'
 
@@ -336,6 +360,30 @@ if (run_tests_after === true && (!Array.isArray(test_commands) || test_commands.
 const _testCommands = normalizeTestCommands(test_commands || [])
 _wfSpecificErrors.push(..._testCommands.errors)
 const testSteps = _testCommands.steps
+if (_isPrototype || prototype_options != null) {
+  if (_isPrototype && prototype_options == null) _wfSpecificErrors.push("args.wf_specific.prototype_options が不足 (mode='prototype' のとき required)")
+  if (!_isPrototype && prototype_options != null) _wfSpecificErrors.push("args.wf_specific.prototype_options は mode='prototype' のときだけ渡す")
+  if (_isPrototype) {
+    if (run_tests_after === true) _wfSpecificErrors.push("args.wf_specific.run_tests_after=true は試作モードでは受け付けない")
+    if (Array.isArray(test_commands) && test_commands.length > 0) _wfSpecificErrors.push('args.wf_specific.test_commands は試作モードでは受け付けない')
+    if (test_timing != null) _wfSpecificErrors.push('args.wf_specific.test_timing は試作モードでは受け付けない')
+    if (commit_strategy != null && commit_strategy !== 'none') _wfSpecificErrors.push(`args.wf_specific.commit_strategy=${JSON.stringify(commit_strategy)} は試作モードでは受け付けない (none のみ)`)
+  }
+  if (prototype_options != null && typeof prototype_options.work_root === 'string' && prototype_options.work_root !== '') {
+    if (!prototype_options.work_root.startsWith('/')) {
+      _wfSpecificErrors.push('args.wf_specific.prototype_options.work_root は絶対パスが必要')
+    } else {
+      const stripSlash = p => p.replace(/\/+$/, '')
+      const sameAsProjectRoot = typeof svArgs.project_root === 'string' && stripSlash(svArgs.project_root) === stripSlash(prototype_options.work_root)
+      if (prototype_options.placement === 'in_place' && !sameAsProjectRoot) {
+        _wfSpecificErrors.push("args.wf_specific.prototype_options.work_root は placement='in_place' のとき project_root と一致が必要 (project_root が無い場合も不可)")
+      }
+      if (prototype_options.placement !== 'in_place' && sameAsProjectRoot) {
+        _wfSpecificErrors.push(`args.wf_specific.prototype_options.work_root が project_root と一致 (placement=${JSON.stringify(prototype_options.placement)} は隔離した場所が必要。本番の作業ツリーを渡していないか確認)`)
+      }
+    }
+  }
+}
 if (_wfSpecificErrors.length > 0) {
   return argsValidationEscalation(_wfSpecificErrors)
 }
@@ -388,12 +436,81 @@ const COMMITTER_SCHEMA = {
 
 const implMdPathFor = comp => `${dir}/loop/${comp.name}-round-1-impl.md`
 
+const PROTOTYPE_ROLE_NOTE = 'このロール定義は、捨てる前提の試作に意味を持つ範囲で適用する。テストは書かず、自己レビューのテストの項目は当てない。確かめたい問いに答えるのに要らない作り込みをしない。'
+
+function buildPrototypeImplementerPrompt(comp) {
+  const outputPath = implMdPathFor(comp)
+  const readPathNote = prototype_options.placement === 'in_place'
+    ? ''
+    : '\n- 設計書と担当コンポーネントの対象ファイルにあるプロジェクト基準のパスは、作業場所の中の対応するパスに読み替える'
+  return `
+あなたは実装担当エージェントです。これは捨てる前提の試作です。
+
+${roleSection('implementer', PROTOTYPE_ROLE_NOTE)}
+
+# 設計書
+以下ファイルを Read で確認して従ってください:
+- ${design_path}
+
+# 作業場所
+- ${prototype_options.work_root}
+- 変更はすべてこの中だけで行う${readPathNote}
+
+# 確かめたい問い
+${prototype_options.questions.map(q => `- ${q}`).join('\n')}
+
+# 担当コンポーネント
+- 名前: ${comp.name}
+- 対象ファイル: ${(comp.files || []).join(', ') || '未指定 (設計書から特定)'}
+- 変更内容: ${comp.description}
+
+# しないこと
+- commit・push・ブランチの操作
+- 作業場所の外の変更 (グローバルな設定・インストールを含む)
+- 設計書に無いファイルの削除
+
+# 触れる状態の確認
+触り方の手順を自分で通せるところまで通す (ビルド・起動)。自分で起動したプロセスは pid を控えて止める。
+
+# 出力
+実ファイルへの変更を実施 (Edit/Write ツール使用)。
+変更サマリを以下パスに md 保存:
+${outputPath}
+
+構成:
+- ## 担当コンポーネント
+- ## 変更ファイル一覧 (追加/削除行数)
+- ## 確かめたい問いと試作の対応
+- ## 触り方 (1 手順ずつ「操作 → 見る点 → 返してほしい結果」)
+- ## 試作で省いたこと (本番に移すときに育てるか作り直すかの材料)
+- ## 未解決事項 (あれば)
+- ## 判定 JSON (末尾)
+
+判定 JSON:
+{
+  "component": "${comp.name}",
+  "files_changed": [...],
+  "design_mismatch": false | true,
+  "design_mismatch_reason": "..."
+}
+
+作業場所の外の変更、または設計書が指示していないファイルの削除が必要と判断した時点で、その変更・削除はせずに design_mismatch=true とし、必要な変更と理由を md に書いてください。
+
+# 制約
+- 判断に迷ったら決定せず、成果物に明記
+- 最終応答は「実装完了 (${comp.name})」の 1 文で良い
+
+# StructuredOutput の呼び出し (必須)
+最終応答テキストを返す前に、**必ず StructuredOutput ツール**を呼び出して判定オブジェクト (design_mismatch: bool) を返してください。md 内の判定 JSON と必ず一致させること。乖離の理由は md の判定 JSON の design_mismatch_reason に書くこと。
+`.trim()
+}
+
 async function implementerAgent(comp) {
   phase('実装')
   const outputPath = implMdPathFor(comp)
   const label = `impl-${comp.name}`
 
-  const prompt = `
+  const prompt = _isPrototype ? buildPrototypeImplementerPrompt(comp) : `
 あなたは実装担当エージェントです。
 
 ${roleSection('implementer')}
@@ -535,7 +652,9 @@ function designMismatchEscalation(mismatched) {
     runDir: dir,
     componentOutputs: buildComponentOutputs(),
     escalation: {
-      reason: `実装担当が「設計書に記載のないファイルが変更対象」と検出: ${mismatched.map(r => r.comp.name).join(', ')}`,
+      reason: _isPrototype
+        ? `実装担当が「作業場所の外の変更、または指示に無いファイルの削除が必要」と検出: ${mismatched.map(r => r.comp.name).join(', ')}`
+        : `実装担当が「設計書に記載のないファイルが変更対象」と検出: ${mismatched.map(r => r.comp.name).join(', ')}`,
       options: [
         { title: '設計フェーズに戻る', description: '設計書を更新して再実装', tradeoffs: '時間増', effort: '中' },
         { title: '設計書に追記して継続', description: 'SV が設計書を更新して再実装', tradeoffs: '設計の整合性リスク', effort: '小' },
@@ -707,7 +826,7 @@ ${componentResults.map(r => `- ${r.comp.name}: files=${(r.comp.files || []).join
 if (svArgs.checkpoint_declarations && svArgs.checkpoint_declarations.includes('implemented')) {
   return {
     status: 'checkpoint_stop',
-    summary: `実装完了 (${componentResults.length} コンポーネント)、ユーザ確認待ち`,
+    summary: `${_isPrototype ? '試作完了' : '実装完了'} (${componentResults.length} コンポーネント)、ユーザ確認待ち`,
     componentOutputs,
     postPipelineTestMdPath,
     commitMdPath,
@@ -720,7 +839,7 @@ if (svArgs.checkpoint_declarations && svArgs.checkpoint_declarations.includes('i
 
 return {
   status: 'success',
-  summary: `${componentResults.length} コンポーネント実装完了`,
+  summary: _isPrototype ? `試作完了 (${componentResults.length} コンポーネント)` : `${componentResults.length} コンポーネント実装完了`,
   componentOutputs,
   postPipelineTestMdPath,
   commitMdPath,

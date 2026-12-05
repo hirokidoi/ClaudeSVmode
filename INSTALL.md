@@ -118,6 +118,8 @@ cp sv-mode.md pm-mode.md ~/.claude/
 - 状況に応じて足すもの
   - `sv-implement` に commit させるなら `Bash(git add *)`・`Bash(git commit *)` と、commit の書式を直近の履歴に合わせるための `Bash(git log *)`
   - テストを実行させるなら、そのコマンド。検証の手順に `cwd` を使うと `cd` を含む形で実行されるので、許可の確認が出ることがある
+  - `sv-implement` の試作モードで隔離した worktree を使うなら、SV が用意と片付けに使う `Bash(git worktree *)`。片付けで作業ブランチを消す `git branch -D` は、許可に入れずその都度確認にする
+  - `sv-acceptance` に動作を確かめさせるなら、その確かめ方で使うコマンド (ビルド・起動など)。テストの実行と同じく、許可が無いと担当はその基準をユーザが見る点に回す
   - 調査担当は他の読み取り系コマンド (`ls` など) を使うことがあり、許可が無いとその都度確認になる
 - 実装担当によるプロジェクトのファイル編集は、ふだんの権限モードに従う。default では編集ごとに確認が出て wf が一時停止する。止めたくなければ acceptEdits で進めるか、プロジェクトの `Edit(...)` を許可する
 - 広く許可する場合: `Bash(*)` を足すと Bash の個別ルールは不要になる (確認なしで任意のコマンドが走る点に注意)
@@ -126,7 +128,7 @@ cp sv-mode.md pm-mode.md ~/.claude/
 
 ## フック設定
 
-連絡帳 (wf の実行中に SV と担当がやりとりする仕組み。使い方は `workflows/USAGE.md` の「連絡帳」) のフックを入れる。
+連絡帳 (wf の実行中に SV と担当がやりとりする仕組み。使い方は `workflows/usage/mailbox.md`) のフックを入れる。
 
 - `settings.snippet.json` の `hooks` にあるイベントごとの要素を、`~/.claude/settings.json` (`CLAUDE_CONFIG_DIR` を使う場合はその設定ディレクトリの `settings.json`) の同じイベントの配列の末尾に足す
   - 既存の要素は残す。同じイベントのフックは並んで動く
