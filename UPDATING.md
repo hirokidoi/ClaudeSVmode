@@ -56,6 +56,25 @@ Claude Code に頼む。キットのリポジトリ (`git clone` したもの) �
 
 新しい版を上に並べる。
 
+### 1.5.1
+
+checklist-gate を使う環境だけが対象。変わるのは `pm-mode.md` の 13 節 (checklist-gate を使う環境) だけなので、checklist-gate を使っていなければ、上書きしても規則は変わらない。
+
+PM 体制の割り当てを「OK」とだけ答えて受けるときの手順を、checklist-gate 3.6.0 の招待の登録 (`gate-pm invite`) に合わせた。PM が問う直前に招待を登録し、SV は招待のメッセージの発言番号だけで結び付く。尋ねた文面を写して渡す手順は無くなった。
+
+- 増えたファイル: なし
+- 変わったファイル (手を入れていればマージ)
+  - `pm-mode.md`: 13 節 (checklist-gate を使う環境) だけ。割り当てを肯定の返事で受けるときの登録・問いの書き方・`gate-pm status` での確かめ方、SV が入るときの join の書き方
+  - `workflows/VERSION`
+- 無くなったファイル: なし
+- 配置しない文書の変更
+  - `INSTALL.md`: 「checklist-gate を使う場合」の対応する版
+  - `UPDATING.md`: 1.5.1 の項
+- 設定
+  - checklist-gate を 3.6.0 以降に更新する。PM と SV のセッションの両方で新しい版が動いている必要がある (更新の後に Claude Code を再起動する)。3.5.x のままでは `gate-pm invite` が使えない
+  - `settings.json`・`CLAUDE.md` への追加はない
+- roles は変わらない
+
 ### 1.5.0
 
 ふわっとした依頼から完成まで、止まる点を絞って進めるための規則と wf の追加。止まる点・導入先の制約の規則、イチオシを磨く `sv-shape`、受け入れ基準を動作で確かめる `sv-acceptance`、`sv-implement` の試作モード。

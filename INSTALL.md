@@ -157,7 +157,7 @@ cp sv-mode.md pm-mode.md ~/.claude/
 ### checklist-gate を使う場合
 
 - 承諾の裏付け: checklist-gate が無くても、PM 体制は `pm-mode.md` の規則だけで動く。その場合、PM が中継した承諾を SV が受け入れるかは Claude が規則に従うことに頼り、機械的な裏付けは無い。checklist-gate があると、push などゲートが見張る操作について、ユーザが PM のセッションで実際に打った発言をゲートが照合し、偽の PM や言い換えた承諾では通らない。ゲートが見張らない操作の承諾は、どちらでも規則に頼る
-- 入手: checklist-gate は操作の前に明示的な確認を求める Claude Code のプラグインで、`hirokidoi/claude-plugins` のマーケットプレイスから入れる。PM 体制に対応した版 (3.5.0 以降) が要る。PM と SV は別々のフォルダで起動するので、ユーザのスコープで入れる
+- 入手: checklist-gate は操作の前に明示的な確認を求める Claude Code のプラグインで、`hirokidoi/claude-plugins` のマーケットプレイスから入れる。PM 体制に対応した版 (3.6.0 以降) が要る。PM と SV は別々のフォルダで起動するので、ユーザのスコープで入れる
 - PM と SV のセッションが同じ設定ディレクトリ (`CLAUDE_CONFIG_DIR`) を使う必要がある。`launch-sv.sh` で立ち上げた SV は、PM と同じ設定ディレクトリを引き継ぐ
 - auto のままだと gate-ack も止められる
 
