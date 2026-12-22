@@ -56,6 +56,33 @@ Claude Code に頼む。キットのリポジトリ (`git clone` したもの) �
 
 新しい版を上に並べる。
 
+### 1.6.0
+
+担当の分け方と確かめ方の見直し。互いの決定に依存する部分は 1 人の実装担当にまとめ、総合レビューは既定で 1 人が全観点を見る。受け入れ基準は実装の前に書き出し、プロジェクトどうしの取り決めは実行して確かめる。進め方の選択肢として、同じ担当が設計・実装・修正を続けて受け持つ「専属担当」を足した。
+
+- 増えたファイル (そのままコピー)
+  - `workflows/usage/dedicated-agent.md`
+- 変わったファイル (手を入れていればマージ)
+  - `sv-mode.md`: 自律進行シグナルの判定基準の「完了条件」(受け入れ基準の書き出し)、`sv-acceptance` を標準で入れる条件 (コストに見合うかの判断の対象外にする)、wf カタログの `sv-comprehensive-review` の重さと `sv-acceptance` の使いどころ。専属担当の項 (提案の仕方を含む) と呼び出し順の表の行、それに伴う規則 (開始地点の判断、本筋を wf で行う規則の例外、作業ツリーの控え、チェックポイントの既定、`sv-review-plan` を通す対象、レビューの時期と指摘への対応、セルフチェックの分担、専属担当の連絡帳)
+  - `pm-mode.md`: 9 節 (取り決めを実行して確かめられる形でも用意する)、10 節 (完了の報告の前に両側をつないで確かめる)
+  - `workflows/sv-comprehensive-review.js`: `optimize_for` の既定を `'wall_clock'` から `'tokens'` に変えた。失敗した観点の再実行の案内に `optimize_for` の指定を足した
+  - `workflows/USAGE.md`: `outputPath` を返す wf の一覧
+  - `workflows/usage/sv-comprehensive-review.md`・`workflows/design-docs/sv-comprehensive-review.md`: 既定の変更と、観点ごとに担当を分ける場面
+  - `workflows/usage/sv-implement.md`・`workflows/design-docs/sv-implement.md`: components の切り方
+  - `workflows/README.md`: 基本方針の例外 (専属担当)
+  - `stacks/README.md`: パックの読み手 (専属担当)
+  - `workflows/usage/mailbox.md`: 専属担当の連絡帳への参照
+  - `workflows/design-docs/_common.md`: 作業フォルダの構成 (4)、設計判断の記録 (18.2、18.18)
+  - `workflows/VERSION`
+- 無くなったファイル: なし
+- 配置しない文書の変更
+  - `README.md`: 特徴と使い方 (専属担当)
+  - `INSTALL.md`: 役割定義の読み手と、CLAUDE.md と食い違いやすい点 (専属担当)
+  - `UPDATING.md`: 1.6.0 の項
+- 設定: `settings.json`・`CLAUDE.md` への追加はない
+- roles は変わらない
+- 使い方の変化: `sv-comprehensive-review` の既定の返り値が、観点ごとの `lensMdPaths` から 1 つの `outputPath` に変わる。以前の動きにするには `optimize_for: 'wall_clock'` を渡す。話しながら形にしたい作業では、SV が専属担当で進めることを提案する。承諾しなければ、進め方は変わらない
+
 ### 1.5.1
 
 checklist-gate を使う環境だけが対象。変わるのは `pm-mode.md` の 13 節 (checklist-gate を使う環境) だけなので、checklist-gate を使っていなければ、上書きしても規則は変わらない。

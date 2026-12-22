@@ -2,7 +2,7 @@
 
 ## 1. 目的・想定利用シーン
 
-変更セット全体の整合性・網羅性・ポリシー準拠を複数の観点でチェックする。既定では観点ごとに独立したレビュー担当を並列で立て、`optimize_for: 'tokens'` のときは単一のレビュー担当が全観点を 1 パスで判定する。
+変更セット全体の整合性・網羅性・ポリシー準拠を複数の観点でチェックする。既定では単一のレビュー担当が全観点を 1 パスで判定し、`optimize_for: 'wall_clock'` のときは観点ごとに独立したレビュー担当を並列で立てる。
 
 - sv-mode.md の wf カタログの `sv-comprehensive-review` にあたる
 - `sv-implement` 完了後に SV が起動 (per-component レビューは持たないので、実装後のレビューはここが唯一)
@@ -28,10 +28,10 @@
 - `commit_range` — 対象が git 管理外のときは無視し、`files` の全文をレビューする (変更の中身はセルフチェック証跡で伝える)
 - `selfcheck_path` — SV がレビュー前に実施したセルフチェックの証跡 md (必須)。確認方法は §4、作成手順は sv-mode.md の「実施上の原則」のレビュー必須
 - `review_lenses` — 判定に含める観点の配列。デフォルト (未指定・空配列) は `correctness` / `docs` / `policy` の 3 観点
-- 許容値は既定 3 観点と `consistency` / `spec-coverage` / `spec-existence` / `security`。どれも独立した観点として 1 担当ずつレビューする (`consistency` / `spec-coverage` / `spec-existence` は correctness の一部を切り出したもの、`security` は独自の観点)
+- 許容値は既定 3 観点と `consistency` / `spec-coverage` / `spec-existence` / `security`。どれも独立した観点としてレビューする (`consistency` / `spec-coverage` / `spec-existence` は correctness の一部を切り出したもの、`security` は独自の観点)
 - 許容値外の観点や、重複した観点は args 構造不足の escalation
-- チェック観点 (`_common.md §5`) は既定 3 観点で分担する。この 3 つのどれかを外すと、その観点が担うチェックも外れる (§4)
-- `optimize_for` — レビューフェーズの構成 (§4)。デフォルトは `wall_clock`
+- `wall_clock` ではチェック観点 (`_common.md §5`) を既定 3 観点で分担する。この 3 つのどれかを外すと、その観点が担うチェックも外れる (§4)
+- `optimize_for` — レビューフェーズの構成 (§4)。デフォルトは `tokens`
 
 ## 3. 返り値スキーマ
 
@@ -77,7 +77,7 @@ SV は `lensMdPaths` の各 md (または `outputPath`) を Read して総合判
      判定: 実施したことが読み取れ、対象の規模に対して妥当か (内容の正しさは検証しない)
      不備: レビューフェーズに進まず status=rejected を返す
 
-[レビューフェーズ: optimize_for=wall_clock (デフォルト)]
+[レビューフェーズ: optimize_for=wall_clock]
   └─ agent: 観点別レビュー担当 x 観点数 (並列)
      ロール: reviewer.md
      プロンプト: 担当観点の specialization + lens に割り当てたチェック観点
@@ -85,7 +85,7 @@ SV は `lensMdPaths` の各 md (または `outputPath`) を Read して総合判
      出力: agents/review-<lens>.md
      最終応答: md の保存を確認したうえで pass と md_written と upstream_precondition_failed を schema で返す
 
-[レビューフェーズ: optimize_for=tokens]
+[レビューフェーズ: optimize_for=tokens (デフォルト)]
   └─ agent: 総合レビュー担当 x 1 (全観点を 1 パスで判定)
      ロール: reviewer.md
      プロンプト: 全観点の specialization をブロックで羅列 + 全チェック観点 (スコープ判定表で絞る)
@@ -112,6 +112,7 @@ SV は `lensMdPaths` の各 md (または `outputPath`) を Read して総合判
 
 - `wall_clock` — 観点ごとに独立した担当が並列に見るため、待ち時間が短く、観点間で視点が独立する。観点ごとに重点 Read 対象を拡張子で絞り、同じ context を何度も読む負担を抑える
 - `tokens` — 対象ファイルの Read が 1 回で済み、トークン消費が少ない。代わりに 1 担当の reasoning が観点数に比例して長くなる
+- `tokens` を既定にする理由: 担当を観点で分けても見つかる不具合が増えるとは限らず、担当の数だけ同じファイルを読み直す。失敗の代償が大きい変更では、見落としを減らす側に倒して `wall_clock` を選ぶ
 
 ## 5. エスカレ条件 (wf 固有)
 
@@ -143,7 +144,7 @@ const dir = runDir(_WF_NAME)
 
 const lenses = review_lenses && review_lenses.length ? review_lenses : ['correctness', 'docs', 'policy']
 if (<lenses に重複>) return argsValidationEscalation([<重複した観点>])
-const optimizeFor = optimize_for || 'wall_clock'
+const optimizeFor = optimize_for || 'tokens'
 
 phase('セルフチェック確認')
 const gateResult = await runSelfcheckGate(selfcheck_path, <レビュー対象の概要>)

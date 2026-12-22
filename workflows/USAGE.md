@@ -35,7 +35,7 @@ Workflow({
 ## 返り値の path 参照方針
 
 - 各 wf は集約 md を作らず、各エージェントが書いた md への path を返す。SV は返り値中の path 群を Read して総括する
-- 単一 md を返す wf は `outputPath` を返す (`sv-design` / `sv-review-changes` / `sv-review-plan` / `sv-discuss` (まとめ役の判断メモ) / `sv-shape` (イチオシ md) / `sv-acceptance` (確認 md))
+- 単一 md を返す wf は `outputPath` を返す (`sv-design` / `sv-review-changes` / `sv-review-plan` / `sv-comprehensive-review` (既定のとき) / `sv-discuss` (まとめ役の判断メモ) / `sv-shape` (イチオシ md) / `sv-acceptance` (確認 md))
 - 複数 md を返す wf は wf 固有キーで path 配列を返す。キーは `usage/<wf名>.md` の「返り値」
 - 担当エージェントの起動後の escalation では、その時点で存在する成果物の path キー (`outputPath` / `reviewMdPaths` / `prototypeDir` / `lensMdPaths` / `componentOutputs` 等) と `runDir` が返る。args 検証とセルフチェック確認の escalation は成果物が無いため返さない
 - SV はコンテキスト保護のため、必要な path だけを Read する (全部一気に読むと context を圧迫)

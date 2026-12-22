@@ -19,7 +19,7 @@ export const meta = {
       documentation_paths: { type: 'array', required: false, items: { type: 'string' }, description: '更新対象ドキュメントのパス配列' },
       test_paths: { type: 'array', required: false, items: { type: 'string' }, description: '関連テストファイルのパス配列' },
       review_lenses: { type: 'array', required: false, items: { type: 'enum', values: ['correctness', 'docs', 'policy', 'security', 'consistency', 'spec-coverage', 'spec-existence'] }, description: 'デフォルト [correctness, docs, policy]。consistency / spec-coverage / spec-existence / security も独立した観点として指定可' },
-      optimize_for: { type: 'enum', values: ['wall_clock', 'tokens'], required: false, description: "デフォルト 'wall_clock'。'wall_clock' は lens ごとに並列 agent + Read 対象絞り込み。'tokens' は単一 agent が全観点を 1 パスで実施 (token 消費が少ないが wall clock は長くなる)" },
+      optimize_for: { type: 'enum', values: ['wall_clock', 'tokens'], required: false, description: "デフォルト 'tokens'。'tokens' は単一 agent が全観点を 1 パスで実施 (token 消費が少ないが wall clock は長くなる)。'wall_clock' は lens ごとに並列 agent + Read 対象絞り込み" },
     },
   },
 }
@@ -433,7 +433,7 @@ const _dupLenses = lenses.filter((l, i) => lenses.indexOf(l) !== i)
 if (_dupLenses.length > 0) {
   return argsValidationEscalation([`args.wf_specific.review_lenses が重複: ${[...new Set(_dupLenses)].join(', ')}`])
 }
-const optimizeFor = optimize_for || 'wall_clock'
+const optimizeFor = optimize_for || 'tokens'
 
 const lensSpecialization = {
   correctness: [
@@ -739,7 +739,7 @@ if (failedAssignedLenses.length > 0) {
     escalation: {
       reason: `チェック観点を担当する lens が失敗し、観点が未確認: ${failedAssignedLenses.map(l => `${l} (未確認の観点: ${LENS_CHECKS[l].join(', ')})`).join(' / ')}`,
       options: [
-        { title: '失敗した lens を指定して再実行', description: `review_lenses に ${failedAssignedLenses.join(', ')} を指定して再走`, tradeoffs: 'トークン消費増', effort: '小' },
+        { title: '失敗した lens を指定して再実行', description: `optimize_for=wall_clock と review_lenses に ${failedAssignedLenses.join(', ')} を指定して再走`, tradeoffs: 'トークン消費増', effort: '小' },
       ],
       recommendation: 0,
       reasoning: '一時的な失敗の可能性。観点が欠けたまま合格にしない',
@@ -757,7 +757,7 @@ if (failedLenses.length > lenses.length / 2) {
       reason: 'レビュー担当の過半数が失敗した (null を返した、または md を保存できなかった)',
       options: [
         { title: '再実行', description: 'wf を再起動', tradeoffs: 'トークン消費増', effort: '中' },
-        { title: '観点を絞って再実行', description: '失敗した観点だけ再走', tradeoffs: '網羅性やや低下', effort: '小' },
+        { title: '観点を絞って再実行', description: 'optimize_for=wall_clock で、失敗した観点だけ再走', tradeoffs: '網羅性やや低下', effort: '小' },
       ],
       recommendation: 0,
       reasoning: '一時的な失敗の可能性',

@@ -1,6 +1,6 @@
 # 連絡帳
 
-wf の実行中に、SV と担当がファイル経由で連絡を取り合う仕組み。担当の規則は `mailbox/rules.md`、フック本体は `mailbox/hook.sh`。
+wf の実行中に、SV と担当がファイル経由で連絡を取り合う仕組み。担当の規則は `mailbox/rules.md`、フック本体は `mailbox/hook.sh`。専属担当の連絡帳は `usage/dedicated-agent.md`。
 
 ## 置き場
 

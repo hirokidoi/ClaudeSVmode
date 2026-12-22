@@ -15,7 +15,8 @@
 | `mode` | enum | 任意 | `'normal'` (既定) \| `'prototype'` (捨てる前提の試作。テストと commit を持たない) |
 | `prototype_options` | object | `mode: 'prototype'` のとき必須 | `{ questions, placement, work_root }`。`mode` が `'prototype'` でないときに渡すと args 構造不足。`null` は渡していないものとして扱う |
 
-- `components` は粗く切る。目安は 2〜3 個以下で、4 個以上は依存関係の設計を疑う。「データ層とそのテスト」「画面と見た目」「スクリプトと文書」のように、レイヤー単位でまとめる
+- `components` は粗く切る。目安は 2〜3 個以下で、4 個以上は依存関係の設計を疑う
+- 互いの決定に依存する部分は 1 つの component にまとめ、1 人の実装担当に任せる。分けるのは、相手の実装を知らなくても作れる部分だけにする。分けられなければ 1 個でよい
 - 品質担保は components ごとのレビューではなく、実装完了後の `sv-comprehensive-review` に一本化する
 
 ## 試作モード

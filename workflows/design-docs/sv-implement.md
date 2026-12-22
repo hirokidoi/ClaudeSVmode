@@ -290,4 +290,4 @@ return { status: 'success', summary: isPrototype ? `試作完了 (${components.l
 **components 分割の目安:**
 
 - 2〜3 個を上限として粗く切る。細かく分けると agent 数が線形に増え、per-component の text 生成コストが積み上がる
-- 依存関係のフラットな 1 バッチで並列実行できる粒度を狙う
+- 並列にするために分けない。互いの決定に依存する部分を別々の担当が同時に書くと、判断が食い違って合わなくなる。切り方は `usage/sv-implement.md`
