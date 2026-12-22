@@ -15,6 +15,7 @@
 | `optimize_for` | enum | 任意 | `'tokens'` (default: 単一 agent が全観点を 1 パス) \| `'wall_clock'` (観点ごとに並列 agent) |
 
 - 失敗の代償が大きい変更 (認証・課金・データ移行など) は `optimize_for: 'wall_clock'` を指定し、必要なら既定 3 観点に `security` を足す
+- 観点を外したら、その観点は SV が自分で確かめる
 
 ## 返り値
 
